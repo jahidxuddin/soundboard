@@ -1,22 +1,772 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Soundboard.ViewModels"
+        xmlns:models="using:Soundboard.Models"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        mc:Ignorable="d" d:DesignWidth="1080" d:DesignHeight="720"
+        Width="1080" Height="720"
+        WindowStartupLocation="CenterScreen"
+        x:Name="RootWindow"
         x:Class="Soundboard.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/avalonia-logo.ico"
-        Title="Soundboard">
+        Title="Soundboard"
+        Background="#1E1E2E">
 
     <Design.DataContext>
-        <!-- This only sets the DataContext for the previewer in an IDE,
-             to set the actual DataContext for runtime, set the DataContext property in code (look at App.axaml.cs) -->
         <vm:MainViewModel />
     </Design.DataContext>
 
-    <TextBox Text="{Binding Greeting}"
-             HorizontalAlignment="Center"
-             VerticalAlignment="Center" />
+    <!-- Globale Styles für das Design -->
+    <Window.Styles>
 
+        <!-- Basis-Style für Kategorie-Buttons in der Sidebar -->
+        <Style Selector="Button.categoryBtn">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#BAC2DE"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+        </Style>
+
+        <Style Selector="Button.categoryBtn:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#313244"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <!-- Aktiver Zustand für den ausgewählten Kategorie-Button -->
+        <Style Selector="Button.categoryBtn.active">
+            <Setter Property="Background" Value="#313244"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <!-- Style für den Container (die Karte) des Sounds -->
+        <Style Selector="Border.padContainer">
+            <Setter Property="Width" Value="130"/>
+            <Setter Property="Height" Value="130"/>
+            <Setter Property="Margin" Value="10"/>
+            <Setter Property="Background" Value="#313244"/>
+            <Setter Property="CornerRadius" Value="12"/>
+        </Style>
+
+        <!-- Style für den Klick-Bereich zum Abspielen des Sounds -->
+        <Style Selector="Button.playButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="CornerRadius" Value="12"/>
+        </Style>
+
+        <Style Selector="Button.playButton:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#45475A"/>
+        </Style>
+
+        <!-- Style für den kleinen 3-Punkte Button oben rechts auf der Karte -->
+        <Style Selector="Button.dotMenu">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#BAC2DE"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="0,-6,0,0"/>
+        </Style>
+
+        <Style Selector="Button.dotMenu:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#585B70"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <!-- Style für den Favoriten-Stern oben links auf der Karte -->
+        <Style Selector="TextBlock.favoriteIcon">
+            <Setter Property="Foreground" Value="#F9E2AF"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Margin" Value="8"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+        </Style>
+
+        <!-- Player Steuerungstasten (Prev/Next) -->
+        <Style Selector="Button.playerControl">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#BAC2DE"/>
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="CornerRadius" Value="17"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+        <Style Selector="Button.playerControl:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#313244"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.playerControl:disabled /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#45475A"/>
+        </Style>
+
+        <!-- Style für den 2. Ausgang Status Button in der Top Bar -->
+        <Style Selector="Button.secondaryDeviceBadgeBtn">
+            <Setter Property="Background" Value="#181825"/>
+            <Setter Property="BorderBrush" Value="#313244"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Foreground" Value="#CDD6F4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.secondaryDeviceBadgeBtn:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#313244"/>
+            <Setter Property="BorderBrush" Value="#45475A"/>
+        </Style>
+
+    </Window.Styles>
+
+    <!-- Äußeres Grid für Modals & Basis-Layout -->
+    <Grid>
+        <!-- Hauptlayout: Top Bar (70), Inhalt (*), Player-Leiste (Auto) -->
+        <Grid RowDefinitions="70, *, Auto" ColumnDefinitions="220, *">
+
+            <!-- ================= TOP BAR ================= -->
+            <Border Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Background="#11111B" Padding="20,0">
+                <Grid ColumnDefinitions="Auto, *, Auto">
+
+                    <!-- Live-Suchleiste -->
+                    <TextBox Grid.Column="0"
+                             Text="{Binding SearchText, Mode=TwoWay}"
+                             PlaceholderText="🔍 Sounds suchen..."
+                             HorizontalAlignment="Left"
+                             VerticalAlignment="Center"
+                             Width="260"
+                             CornerRadius="8"
+                             Padding="12,8"
+                             Background="#181825"
+                             Foreground="White"
+                             PlaceholderForeground="#A6ADC8"
+                             BorderBrush="#313244"/>
+
+                    <!-- Mitte: 2. Ausgang-Status Badge & Schnellzugriff -->
+                    <Button Grid.Column="1"
+                            Classes="secondaryDeviceBadgeBtn"
+                            Command="{Binding OpenAudioSettingsCommand}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Padding="14,8"
+                            CornerRadius="20"
+                            ToolTip.Tip="Hier klicken, um das Audio-Routing einzustellen">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <!-- Grüner Punkt wenn aktiv -->
+                            <Ellipse Width="9" Height="9" Fill="#A6E3A1" IsVisible="{Binding IsSecondaryDeviceActive}"/>
+                            <!-- Grauer Punkt wenn inaktiv -->
+                            <Ellipse Width="9" Height="9" Fill="#6C7086" IsVisible="{Binding !IsSecondaryDeviceActive}"/>
+                            <TextBlock Text="{Binding SecondaryDeviceStatusText}"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <!-- Rechte Buttons: Audio Einstellungen + Upload -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Button Content="⚙️ Audio-Routing"
+                                Command="{Binding OpenAudioSettingsCommand}"
+                                Background="#313244"
+                                Foreground="White"
+                                FontWeight="SemiBold"
+                                CornerRadius="8"
+                                Padding="14,10"
+                                VerticalAlignment="Center"
+                                ToolTip.Tip="Ausgabegeräte konfigurieren"/>
+
+                        <Button Content="⬆️ Sound hochladen"
+                                Background="#89B4FA"
+                                Foreground="#11111B"
+                                FontWeight="Bold"
+                                CornerRadius="8"
+                                Padding="15,10"
+                                VerticalAlignment="Center"
+                                Command="{Binding UploadSoundCommand}"
+                                CommandParameter="{Binding #RootWindow.StorageProvider}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ================= SIDEBAR (KATEGORIEN) ================= -->
+            <Border Grid.Row="1" Grid.Column="0" Background="#181825" Padding="15">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="KATEGORIEN"
+                               Foreground="#A6ADC8"
+                               FontSize="12"
+                               FontWeight="Bold"
+                               Margin="5,10,5,15"
+                               LetterSpacing="1.5"/>
+
+                    <Button Classes="categoryBtn"
+                            Classes.active="{Binding !IsShowingFavorites}"
+                            Content="🎵 Alle"
+                            Command="{Binding ShowAllSoundsCommand}"/>
+
+                    <Button Classes="categoryBtn"
+                            Classes.active="{Binding IsShowingFavorites}"
+                            Content="⭐ Favoriten"
+                            Command="{Binding ShowFavoritesCommand}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- ================= HAUPTBEREICH (SOUND PADS) ================= -->
+            <ScrollViewer Grid.Row="1" Grid.Column="1" Padding="20">
+                <ItemsControl ItemsSource="{Binding CurrentSounds}">
+
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="vm:SoundItemViewModel">
+                            <Border Classes="padContainer">
+                                <Grid>
+                                    <!-- Sound per Klick abspielen -->
+                                    <Button Classes="playButton"
+                                            Content="{Binding Name}"
+                                            HorizontalAlignment="Stretch"
+                                            VerticalAlignment="Stretch"
+                                            Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).PlaySoundCommand}"
+                                            CommandParameter="{Binding .}"/>
+
+                                    <!-- Favoriten-Stern -->
+                                    <TextBlock Classes="favoriteIcon"
+                                               Text="⭐"
+                                               IsVisible="{Binding IsFavorite}"/>
+
+                                    <!-- 3-Punkte Kontextmenü -->
+                                    <Button Classes="dotMenu" Content="⋮" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4">
+                                        <Button.Flyout>
+                                            <MenuFlyout>
+                                                <MenuItem Header="⭐ Favorit umschalten"
+                                                          Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).ToggleFavoriteCommand}"
+                                                          CommandParameter="{Binding .}"/>
+
+                                                <MenuItem Header="✏️ Umbenennen"
+                                                          Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).OpenRenameDialogCommand}"
+                                                          CommandParameter="{Binding .}"/>
+
+                                                <MenuItem Header="🗑️ Löschen"
+                                                          Foreground="#F38BA8"
+                                                          Command="{Binding #RootWindow.((vm:MainViewModel)DataContext).DeleteSoundCommand}"
+                                                          CommandParameter="{Binding .}" />
+                                            </MenuFlyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- ================= MODERNER FLOATING PLAYER (BOTTOM BAR) ================= -->
+            <Border Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
+                    Margin="24,0,24,20"
+                    Background="#24253a"
+                    BorderBrush="#363a4f"
+                    BorderThickness="1"
+                    CornerRadius="18"
+                    Padding="20,14"
+                    BoxShadow="0 10 30 0 #50000000"
+                    IsVisible="{Binding IsPlayerVisible}">
+
+                <Border.Styles>
+                    <!-- Globaler Slider Style für den Player -->
+                    <Style Selector="Slider">
+                        <Setter Property="MinHeight" Value="24"/>
+                        <Setter Property="Height" Value="24"/>
+                        <Setter Property="Padding" Value="0"/>
+                        <Setter Property="Margin" Value="0"/>
+                        <!-- Versteckt die Hover-Effekte auf dem Track -->
+                        <Setter Property="Foreground" Value="#89B4FA"/>
+                    </Style>
+                    <!-- Der Slider Track -->
+                    <Style Selector="Slider:horizontal /template/ Track#PART_Track">
+                        <Setter Property="MinHeight" Value="4"/>
+                        <Setter Property="Height" Value="4"/>
+                    </Style>
+                    <!-- Der Daumen (Thumb) des Sliders -->
+                    <Style Selector="Slider /template/ Thumb">
+                        <Setter Property="Width" Value="12"/>
+                        <Setter Property="Height" Value="12"/>
+                        <Setter Property="CornerRadius" Value="6"/>
+                        <Setter Property="Background" Value="#89B4FA"/>
+                        <Setter Property="BorderThickness" Value="0"/>
+                    </Style>
+                    <!-- Gefüllter Bereich des Sliders (Decrease) -->
+                    <Style Selector="Slider /template/ RepeatButton#PART_DecreaseButton">
+                        <Setter Property="Background" Value="#89B4FA"/>
+                        <Setter Property="CornerRadius" Value="2"/>
+                    </Style>
+                    <!-- Ungefüllter Bereich des Sliders (Increase) -->
+                    <Style Selector="Slider /template/ RepeatButton#PART_IncreaseButton">
+                        <Setter Property="Background" Value="#45475A"/>
+                        <Setter Property="CornerRadius" Value="2"/>
+                    </Style>
+
+                    <!-- Verhindert Hover-Farbwechsel des Thumbs auf das Standardblau -->
+                    <Style Selector="Slider /template/ Thumb:pointerover">
+                        <Setter Property="Background" Value="#B4BEFE"/>
+                    </Style>
+                    <Style Selector="Slider /template/ Thumb:pressed">
+                        <Setter Property="Background" Value="#B4BEFE"/>
+                    </Style>
+                </Border.Styles>
+
+                <Grid ColumnDefinitions="260, *, 240">
+
+                    <!-- 1. LINKS: Cover Thumbnail + Titel -->
+                    <Grid Grid.Column="0" ColumnDefinitions="Auto, *" VerticalAlignment="Center">
+                        <Border Grid.Column="0"
+                                Width="48" Height="48"
+                                CornerRadius="12"
+                                Margin="0,0,14,0"
+                                BoxShadow="0 4 12 0 #30000000">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                                    <GradientStop Color="#89B4FA" Offset="0.0"/>
+                                    <GradientStop Color="#CBA6F7" Offset="1.0"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <PathIcon Data="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"
+                                      Foreground="#11111B"
+                                      Width="22" Height="22"/>
+                        </Border>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Text="{Binding ActiveSound.Name}"
+                                       Foreground="#CDD6F4"
+                                       FontSize="15"
+                                       FontWeight="Bold"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="Wiedergabe aktiv"
+                                       Foreground="#A6ADC8"
+                                       FontSize="12"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 2. MITTE: Controls & Timeline -->
+                    <StackPanel Grid.Column="1" HorizontalAlignment="Center" Width="420" Spacing="8">
+
+                        <!-- Prev, Play/Pause, Next Buttons -->
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="20">
+                            <Button Classes="playerControl"
+                                    Command="{Binding PreviousSoundCommand}"
+                                    IsEnabled="{Binding CanGoPrevious}"
+                                    ToolTip.Tip="Vorheriger Sound">
+                                <PathIcon Data="M6 6h2v12H6zm3.5 6l8.5 6V6z"
+                                          Width="15" Height="15"
+                                          Foreground="{Binding $parent[Button].Foreground}"/>
+                            </Button>
+
+                            <Button Width="44" Height="44"
+                                    CornerRadius="22"
+                                    Background="#89B4FA"
+                                    HorizontalContentAlignment="Center"
+                                    VerticalContentAlignment="Center"
+                                    Command="{Binding TogglePlayPauseCommand}"
+                                    Cursor="Hand">
+                                <Button.Styles>
+                                    <Style Selector="Button:pointerover /template/ ContentPresenter">
+                                        <Setter Property="Background" Value="#B4BEFE"/>
+                                    </Style>
+                                </Button.Styles>
+                                <Panel>
+                                    <PathIcon Data="M6 19h4V5H6v14zm8-14v14h4V5h-4z"
+                                              Width="16" Height="16"
+                                              Foreground="#11111B"
+                                              IsVisible="{Binding IsPlaying}"/>
+                                    <PathIcon Data="M8 5v14l11-7z"
+                                              Width="16" Height="16"
+                                              Foreground="#11111B"
+                                              Margin="2,0,0,0"
+                                              IsVisible="{Binding !IsPlaying}"/>
+                                </Panel>
+                            </Button>
+
+                            <Button Classes="playerControl"
+                                    Command="{Binding NextSoundCommand}"
+                                    IsEnabled="{Binding CanGoNext}"
+                                    ToolTip.Tip="Nächster Sound">
+                                <PathIcon Data="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"
+                                          Width="15" Height="15"
+                                          Foreground="{Binding $parent[Button].Foreground}"/>
+                            </Button>
+                        </StackPanel>
+
+                        <!-- Zeitleiste & Slider -->
+                        <Grid ColumnDefinitions="45, *, 45" VerticalAlignment="Center">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding CurrentTimeText}"
+                                       Foreground="#A6ADC8"
+                                       FontSize="12"
+                                       FontFamily="Consolas, monospace"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,10,0"/>
+
+                            <Slider Grid.Column="1"
+                                    Minimum="0"
+                                    Maximum="{Binding MaxProgress}"
+                                    Value="{Binding CurrentProgress}"
+                                    VerticalAlignment="Center"/>
+
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding TotalTimeText}"
+                                       Foreground="#A6ADC8"
+                                       FontSize="12"
+                                       FontFamily="Consolas, monospace"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Center"
+                                       Margin="10,0,0,0"/>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Spacing="10">
+                        <PathIcon Data="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"
+                                  Width="18" Height="18"
+                                  Foreground="#BAC2DE"/>
+                        <Slider Width="100"
+                                Minimum="0"
+                                Maximum="100"
+                                Value="{Binding Volume, Mode=TwoWay}"
+                                VerticalAlignment="Center"/>
+                        <Button Background="Transparent"
+                                Foreground="#BAC2DE"
+                                Padding="6"
+                                CornerRadius="8"
+                                Command="{Binding OpenAudioSettingsCommand}"
+                                ToolTip.Tip="Audio-Routing konfigurieren">
+                            <PathIcon Data="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"
+                                      Width="16" Height="16"/>
+                        </Button>
+                    </StackPanel>
+
+                </Grid>
+            </Border>
+
+        </Grid>
+
+        <!-- ================= MODAL OVERLAY (VERDUNKELT) ================= -->
+        <Grid Background="#B3000000"
+              IsVisible="{Binding IsRenameDialogOpen}">
+
+            <Border Background="#1E1E2E"
+                    BorderBrush="#313244"
+                    BorderThickness="1"
+                    CornerRadius="16"
+                    Padding="24"
+                    Width="380"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    BoxShadow="0 8 24 0 #000000">
+
+                <StackPanel Spacing="16">
+                    <TextBlock Text="Sound umbenennen"
+                               Foreground="White"
+                               FontSize="18"
+                               FontWeight="Bold"/>
+
+                    <TextBox Text="{Binding RenameInputText}"
+                             CornerRadius="8"
+                             Padding="10"
+                             Background="#11111B"
+                             Foreground="White"
+                             BorderBrush="#45475A"/>
+
+                    <Grid ColumnDefinitions="*, 12, *">
+                        <Button Grid.Column="0"
+                                Content="Abbrechen"
+                                Command="{Binding CancelRenameCommand}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                Background="#313244"
+                                Foreground="White"
+                                CornerRadius="8"
+                                Padding="10"/>
+
+                        <Button Grid.Column="2"
+                                Content="Speichern"
+                                Command="{Binding ConfirmRenameCommand}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                Background="#89B4FA"
+                                Foreground="#11111B"
+                                FontWeight="Bold"
+                                CornerRadius="8"
+                                Padding="10"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ================= MODAL OVERLAY: AUDIO ROUTING ================= -->
+        <Grid Background="#B3000000"
+              IsVisible="{Binding IsAudioSettingsOpen}">
+
+            <Border Background="#1E1E2E"
+                    BorderBrush="#313244"
+                    BorderThickness="1"
+                    CornerRadius="16"
+                    Padding="24"
+                    Width="620"
+                    MaxHeight="680"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    BoxShadow="0 12 36 0 #000000">
+
+                <Grid RowDefinitions="Auto, *, Auto">
+
+                    <!-- Header -->
+                    <Grid Grid.Row="0" ColumnDefinitions="*, Auto" Margin="0,0,0,16">
+                        <StackPanel Grid.Column="0" Spacing="4">
+                            <TextBlock Text="🎧 Audio-Routing"
+                                       Foreground="White"
+                                       FontSize="20"
+                                       FontWeight="Bold"/>
+                            <TextBlock Text="Konfiguriere Ausgabegeräte und leite Sounds an andere Programme weiter."
+                                       Foreground="#A6ADC8"
+                                       FontSize="13"/>
+                        </StackPanel>
+
+                        <Button Grid.Column="1"
+                                Content="✕"
+                                Command="{Binding CloseAudioSettingsCommand}"
+                                Background="Transparent"
+                                Foreground="#BAC2DE"
+                                FontSize="18"
+                                FontWeight="Bold"
+                                Width="32" Height="32"
+                                CornerRadius="16"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                Padding="0"/>
+                    </Grid>
+
+                    <!-- Scrollbarer Inhalt -->
+                    <ScrollViewer Grid.Row="1" MaxHeight="500" Padding="0,0,10,0">
+                        <StackPanel Spacing="16">
+
+                            <!-- Statusmeldung / Banner falls vorhanden -->
+                            <Border Background="#313244"
+                                    BorderBrush="#89B4FA"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="12,10"
+                                    IsVisible="{Binding AudioStatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <TextBlock Text="{Binding AudioStatusMessage}"
+                                           Foreground="#89B4FA"
+                                           FontSize="13"
+                                           TextWrapping="Wrap"/>
+                            </Border>
+
+                            <!-- 1. HAUPTAUSGANG (KOPFHÖRER / MONITOR) -->
+                            <Border Background="#181825"
+                                    BorderBrush="#313244"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Padding="16">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="*, Auto">
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="🎧 1. Haupt-Ausgabegerät (Kopfhörer)"
+                                                       Foreground="#CDD6F4"
+                                                       FontSize="15"
+                                                       FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                        <CheckBox Grid.Column="1"
+                                                  IsChecked="{Binding IsPrimaryEnabled}"
+                                                  Content="Aktiviert"/>
+                                    </Grid>
+
+                                    <TextBlock Text="Gerät, über das du selbst die Sounds hörst."
+                                               Foreground="#A6ADC8"
+                                               FontSize="12"/>
+
+                                    <ComboBox ItemsSource="{Binding OutputDevices}"
+                                              SelectedItem="{Binding SelectedPrimaryDevice}"
+                                              HorizontalAlignment="Stretch">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate DataType="models:AudioDeviceInfo">
+                                                <TextBlock Text="{Binding Name}"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+
+                                    <Grid ColumnDefinitions="Auto, *, Auto" Margin="0,4,0,0">
+                                        <TextBlock Grid.Column="0" Text="Lautstärke:" Foreground="#BAC2DE" FontSize="12" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding PrimaryVolume}" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding PrimaryVolume, StringFormat='{}{0:0}%'}" Foreground="#BAC2DE" FontSize="12" Width="40" TextAlignment="Right" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 2. SEKUNDÄRAUSGANG (VIRTUELLES KABEL) -->
+                            <Border Background="#181825"
+                                    BorderBrush="#89B4FA"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Padding="16">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="*, Auto">
+                                        <StackPanel Grid.Column="0" Spacing="2">
+                                            <TextBlock Text="🎙️ 2. Ausgabegerät (Virtuelles Kabel)"
+                                                       Foreground="#89B4FA"
+                                                       FontSize="15"
+                                                       FontWeight="Bold"/>
+                                            <TextBlock Text="Wähle hier 'CABLE Input' (VB-CABLE), VoiceMeeter oder ein virtuelles Audiogerät."
+                                                       Foreground="#A6ADC8"
+                                                       FontSize="12"/>
+                                        </StackPanel>
+                                        <CheckBox Grid.Column="1"
+                                                  IsChecked="{Binding IsSecondaryEnabled}"
+                                                  Content="Aktiviert"/>
+                                    </Grid>
+
+                                    <ComboBox ItemsSource="{Binding OutputDevices}"
+                                              SelectedItem="{Binding SelectedSecondaryDevice}"
+                                              HorizontalAlignment="Stretch">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate DataType="models:AudioDeviceInfo">
+                                                <TextBlock Text="{Binding Name}"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+
+                                    <Grid ColumnDefinitions="Auto, *, Auto" Margin="0,4,0,0">
+                                        <TextBlock Grid.Column="0" Text="Lautstärke:" Foreground="#BAC2DE" FontSize="12" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding SecondaryVolume}" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding SecondaryVolume, StringFormat='{}{0:0}%'}" Foreground="#BAC2DE" FontSize="12" Width="40" TextAlignment="Right" VerticalAlignment="Center"/>
+                                    </Grid>
+
+                                    <Button Content="🔊 Test-Sound auf beiden Geräten abspielen"
+                                            Command="{Binding PlayTestSoundCommand}"
+                                            Background="#313244"
+                                            Foreground="White"
+                                            CornerRadius="8"
+                                            Padding="12,8"
+                                            HorizontalAlignment="Left"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 3. MIKROFON-DURCHSCHLEIFEN -->
+                            <Border Background="#181825"
+                                    BorderBrush="#313244"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Padding="16">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="*, Auto">
+                                        <StackPanel Grid.Column="0" Spacing="2">
+                                            <TextBlock Text="🎤 Mikrofon durchschleifen (Mic Passthrough)"
+                                                       Foreground="#CDD6F4"
+                                                       FontSize="15"
+                                                       FontWeight="SemiBold"/>
+                                            <TextBlock Text="Mischt dein echtes Mikrofon in das virtuelle Kabel, damit Aufnahmeprogramme dich und die Sounds gleichzeitig hören."
+                                                       Foreground="#A6ADC8"
+                                                       FontSize="12"
+                                                       TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <CheckBox Grid.Column="1"
+                                                  IsChecked="{Binding IsMicPassthroughEnabled}"
+                                                  Content="Aktiviert"/>
+                                    </Grid>
+
+                                    <ComboBox ItemsSource="{Binding InputDevices}"
+                                              SelectedItem="{Binding SelectedMicrophoneDevice}"
+                                              IsEnabled="{Binding IsMicPassthroughEnabled}"
+                                              HorizontalAlignment="Stretch">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate DataType="models:AudioDeviceInfo">
+                                                <TextBlock Text="{Binding Name}"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+
+                                    <Grid ColumnDefinitions="Auto, *, Auto, Auto" Margin="0,4,0,0">
+                                        <TextBlock Grid.Column="0" Text="Pegel:" Foreground="#BAC2DE" FontSize="12" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding MicVolume}" IsEnabled="{Binding IsMicPassthroughEnabled}" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding MicVolume, StringFormat='{}{0:0}%'}" Foreground="#BAC2DE" FontSize="12" Width="40" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <Button Grid.Column="3"
+                                                Content="{Binding MicMuteButtonText}"
+                                                Command="{Binding ToggleMicMuteCommand}"
+                                                IsEnabled="{Binding IsMicPassthroughEnabled}"
+                                                Background="#313244"
+                                                Foreground="White"
+                                                CornerRadius="6"
+                                                Padding="10,6"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 4. SCHNELLANLEITUNG VIRTUELLES KABEL -->
+                            <Border Background="#11111B"
+                                    BorderBrush="#45475A"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Padding="16">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="💡 Einrichtung für andere Programme:"
+                                               Foreground="#F9E2AF"
+                                               FontSize="14"
+                                               FontWeight="Bold"/>
+                                    <TextBlock Text="1. Lade dir ein virtuelles Audiokabel (z.B. 'VB-Audio Virtual Cable') herunter und installiere es."
+                                               Foreground="#BAC2DE" FontSize="12" TextWrapping="Wrap"/>
+                                    <TextBlock Text="2. Wähle oben beim 2. Ausgabegerät den Eingang des virtuellen Kabels aus (z.B. 'CABLE Input')."
+                                               Foreground="#BAC2DE" FontSize="12" TextWrapping="Wrap"/>
+                                    <TextBlock Text="3. Wähle im Zielprogramm (z.B. Teamspeak, OBS) den Ausgang des virtuellen Kabels als Mikrofon aus ('CABLE Output')."
+                                               Foreground="#BAC2DE" FontSize="12" TextWrapping="Wrap"/>
+                                    <TextBlock Text="4. Aktiviere hier oben 'Mikrofon durchschleifen', damit man in anderen Programmen deine normale Sprache UND die Soundeffekte hört!"
+                                               Foreground="#BAC2DE" FontSize="12" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Footer -->
+                    <Grid Grid.Row="2" ColumnDefinitions="Auto, *, Auto" Margin="0,16,0,0">
+                        <Button Grid.Column="0"
+                                Content="🔄 Geräte neu laden"
+                                Command="{Binding LoadAudioDevicesCommand}"
+                                Background="#313244"
+                                Foreground="White"
+                                CornerRadius="8"
+                                Padding="14,10"/>
+
+                        <Button Grid.Column="2"
+                                Content="Fertig"
+                                Command="{Binding CloseAudioSettingsCommand}"
+                                Background="#89B4FA"
+                                Foreground="#11111B"
+                                FontWeight="Bold"
+                                CornerRadius="8"
+                                Padding="20,10"/>
+                    </Grid>
+
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
 </Window>
